@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>A F K CLOUDE RACING</title>
+<style>
+  *{box-sizing:border-box}
+  html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101827;font-family:Arial,sans-serif;touch-action:none}
+  #game{position:fixed;inset:0}
+  canvas{display:block}
+  #hud{position:fixed;inset:0;pointer-events:none;color:white;text-shadow:0 2px 5px #000}
+  .top{display:flex;justify-content:space-between;align-items:flex-start;padding:14px;gap:8px}
+  .brand{font-weight:900;font-size:clamp(15px,4vw,22px);letter-spacing:1px;color:#fff}
+  .stat{background:#071426bb;border:1px solid #78d9ff66;border-radius:12px;padding:8px 11px;text-align:center;min-width:76px}
+  .stat small{display:block;color:#9fe7ff;font-size:10px;letter-spacing:1px}
+  .stat b{font-size:19px}
+  #message{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);text-align:center;width:90%;font-weight:900;font-size:clamp(24px,7vw,42px);color:white}
+  #message span{display:block;font-size:14px;font-weight:500;margin-top:12px;line-height:1.5}
+  #controls{position:fixed;left:0;right:0;bottom:18px;display:flex;justify-content:space-between;align-items:end;padding:0 18px;pointer-events:none}
+  .group{display:flex;gap:12px;pointer-events:auto}
+  button{border:1px solid #a7edff99;background:#071a30cc;color:white;border-radius:17px;font-size:25px;font-weight:bold;width:66px;height:62px;box-shadow:0 5px 15px #0008;touch-action:none}
+  button:active{background:#087db5}
+  #nitro{width:82px;height:62px;font-size:14px;color:#a9f5ff}
+  #start{position:fixed;left:50%;top:58%;transform:translate(-50%,-50%);pointer-events:auto;width:auto;height:auto;padding:14px 30px;border-radius:30px;background:linear-gradient(135deg,#00a8ff,#623cff);font-size:18px;white-space:nowrap}
+  #hint{position:fixed;bottom:92px;left:0;right:0;text-align:center;color:#d8f5ff;font-size:11px;pointer-events:none;text-shadow:0 2px 4px #000}
+  @media (max-height:480px){button{height:50px;width:58px}#controls{bottom:8px}.top{padding:7px}#hint{bottom:65px}}
+</style>
+</head>
+<body>
+<div id="game"></div>
+<div id="hud">
+  <div class="top">
+    <div class="brand">A F K <span style="color:#4bdcff">CLOUDE</span><br>RACING</div>
+    <div class="stat"><small>SCORE</small><b id="score">0</b></div>
+    <div class="stat"><small>SPEED</small><b><span id="speed">0</span><small style="display:inline;color:white"> km/h</small></b></div>
+  </div>
+  <div id="message">A F K CLOUDE RACING<span>Ready to race? Start your engine!</span></div>
+  <button id="start">▶ START RACE</button>
+</div>
+<div id="controls">
+  <div class="group">
+    <button id="left" aria-label="Left">◀</button>
+    <button id="right" aria-label="Right">▶</button>
+  </div>
+  <div class="group">
+    <button id="nitro">⚡<br>NITRO</button>
+  </div>
+</div>
+<div id="hint">HOLD ◀ / ▶ TO STEER • HOLD NITRO TO BOOST</div>
+
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+const mount = document.getElementById('game');
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x83c9ef);
+scene.fog = new THREE.Fog(0x83c9ef, 35, 155);
+
+const camera = new THREE.PerspectiveCamera(62, innerWidth/innerHeight, 0.1, 250);
+camera.position.set(0, 6.5, 11.5);
+camera.lookAt(0, 0.8, -8);
+
+const renderer = new THREE.WebGLRenderer({antialias:true, powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = false;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+mount.appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xdaf4ff, 0x426044, 2.0));
+const sun = new THREE.DirectionalLight(0xffffff, 2.1);
+sun.position.set(-5, 12, 7);
+scene.add(sun);
+
+const mat = (color, roughness=0.65, metalness=0) => new THREE.MeshStandardMaterial({color,roughness,metalness});
+const roadMat = mat(0x303744), lineMat = mat(0xf4f7ff), grassMat = mat(0x28764a);
+const road = new THREE.Mesh(new THREE.PlaneGeometry(13, 220), roadMat);
+road.rotation.x = -Math.PI/2; road.position.set(0,0,-75); scene.add(road);
+const grass = new THREE.Mesh(new THREE.PlaneGeometry(220,220), grassMat);
+grass.rotation.x=-Math.PI/2; grass.position.set(0,-0.08,-75); scene.add(grass);
+
+const roadMarks=[];
+for(let z=-180; z<20; z+=9){
+  for(let x of [-2.15,2.15]){
+    const mark=new THREE.Mesh(new THREE.BoxGeometry(0.13,0.035,4.2),lineMat);
+    mark.position.set(x,0.025,z); scene.add(mark); roadMarks.push(mark);
+  }
+}
+for(let x of [-6.45,6.45]){
+  const edge=new THREE.Mesh(new THREE.BoxGeometry(0.22,0.06,220),mat(0xeeeeee));
+  edge.position.set(x,0.03,-75); scene.add(edge);
+}
+
+// Simple low-poly roadside trees
+const trees=[];
+function makeTree(x,z){
+  const g=new THREE.Group();
+  const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.16,.22,1.4,6),mat(0x70472a));
+  trunk.position.y=.7; g.add(trunk);
+  const leaves=new THREE.Mesh(new THREE.ConeGeometry(1.05,2.5,7),mat(0x12633d));
+  leaves.position.y=2.2; g.add(leaves);
+  g.position.set(x,0,z); scene.add(g); trees.push(g);
+}
+for(let z=-175;z<20;z+=13){makeTree(-10,z);makeTree(10,z-5);}
+
+// Car builder
+function makeCar(color=0xff263f){
+  const car=new THREE.Group();
+  const body=new THREE.Mesh(new THREE.BoxGeometry(1.55,.48,2.8),mat(color,.28,.35));
+  body.position.y=.62; car.add(body);
+  const hood=new THREE.Mesh(new THREE.BoxGeometry(1.48,.22,.85),mat(color,.25,.3));
+  hood.position.set(0,.88,-.72); car.add(hood);
+  const cabin=new THREE.Mesh(new THREE.BoxGeometry(1.16,.62,1.25),mat(0x152b40,.2,.25));
+  cabin.position.set(0,1.08,.28); car.add(cabin);
+  const roof=new THREE.Mesh(new THREE.BoxGeometry(1.05,.12,.85),mat(color,.25,.25));
+  roof.position.set(0,1.4,.25); car.add(roof);
+  const wheelMat=mat(0x111318,.9), hubMat=mat(0xb8d8e8,.3,.7);
+  for(const x of [-.82,.82]) for(const z of [-.88,.88]){
+    const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.34,.34,.2,12),wheelMat);
+    wheel.rotation.z=Math.PI/2; wheel.position.set(x,.36,z); car.add(wheel);
+    const hub=new THREE.Mesh(new THREE.CylinderGeometry(.14,.14,.215,10),hubMat);
+    hub.rotation.z=Math.PI/2; hub.position.set(x,.36,z); car.add(hub);
+  }
+  const glass=mat(0x6fc9ef,.15,.2);
+  const windshield=new THREE.Mesh(new THREE.BoxGeometry(1.08,.34,.06),glass);
+  windshield.position.set(0,1.18,-.36); windshield.rotation.x=-.25; car.add(windshield);
+  const lightMat=new THREE.MeshBasicMaterial({color:0xffffff});
+  for(const x of [-.48,.48]){
+    const lamp=new THREE.Mesh(new THREE.BoxGeometry(.28,.13,.06),lightMat);
+    lamp.position.set(x,.72,-1.42); car.add(lamp);
+    const tail=new THREE.Mesh(new THREE.BoxGeometry(.25,.12,.06),new THREE.MeshBasicMaterial({color:0xff1600}));
+    tail.position.set(x,.72,1.42); car.add(tail);
+  }
+  return car;
+}
+const player=makeCar(0xff263f);
+player.position.set(0,0,4); scene.add(player);
+
+const traffic=[];
+const colors=[0x00c8ff,0xffbd2e,0x9b6bff,0xffffff,0x31d17c];
+function spawnTraffic(z=-90){
+  const lane=[-4.2,0,4.2][Math.floor(Math.random()*3)];
+  const car=makeCar(colors[Math.floor(Math.random()*colors.length)]);
+  car.scale.setScalar(.88); car.position.set(lane,0,z); scene.add(car); traffic.push(car);
+}
+for(let i=0;i<5;i++) spawnTraffic(-35-i*28);
+
+let running=false, score=0, speed=0, playerX=0, steer=0, nitro=false, last=0;
+const scoreEl=document.getElementById('score'), speedEl=document.getElementById('speed');
+const message=document.getElementById('message'), startBtn=document.getElementById('start');
+function startGame(){
+  score=0; speed=90; playerX=0;
+  traffic.forEach((c,i)=>{c.position.z=-35-i*28;c.position.x=[-4.2,0,4.2][Math.floor(Math.random()*3)];});
+  running=true; message.style.display='none'; startBtn.style.display='none';
+}
+function endGame(){
+  running=false; speed=0; message.innerHTML='CRASH!<span>Score: '+Math.floor(score)+'<br>Tap RESTART to race again.</span>';
+  message.style.display='block'; startBtn.textContent='↻ RESTART'; startBtn.style.display='block';
+}
+startBtn.addEventListener('click',startGame);
+
+function hold(id, onDown, onUp){
+  const el=document.getElementById(id);
+  el.addEventListener('pointerdown',e=>{e.preventDefault();el.setPointerCapture(e.pointerId);onDown();});
+  el.addEventListener('pointerup',e=>{e.preventDefault();onUp();});
+  el.addEventListener('pointercancel',onUp);
+  el.addEventListener('lostpointercapture',onUp);
+}
+hold('left',()=>steer=-1,()=>{if(steer===-1)steer=0;});
+hold('right',()=>steer=1,()=>{if(steer===1)steer=0;});
+hold('nitro',()=>nitro=true,()=>nitro=false);
+addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='a')steer=-1;if(e.key==='ArrowRight'||e.key==='d')steer=1;if(e.code==='Space')nitro=true;});
+addEventListener('keyup',e=>{if(['ArrowLeft','a','ArrowRight','d'].includes(e.key))steer=0;if(e.code==='Space')nitro=false;});
+
+function animate(t){
+  requestAnimationFrame(animate);
+  const dt=Math.min((t-last)/1000||0,0.04); last=t;
+  if(running){
+    const boost=nitro?1.65:1;
+    speed= Math.min(220, 105*boost);
+    score += dt*speed*.22;
+    scoreEl.textContent=Math.floor(score);
+    speedEl.textContent=Math.floor(speed);
+    playerX += steer*dt*7.5;
+    playerX=THREE.MathUtils.clamp(playerX,-5.1,5.1);
+    player.position.x=THREE.MathUtils.lerp(player.position.x,playerX,.18);
+    player.rotation.z=THREE.MathUtils.lerp(player.rotation.z,-steer*.12,.12);
+    const move=dt*(nitro?48:30);
+    roadMarks.forEach(m=>{m.position.z+=move;if(m.position.z>12)m.position.z=-180;});
+    trees.forEach(tr=>{tr.position.z+=move;if(tr.position.z>15)tr.position.z=-185;});
+    traffic.forEach(c=>{
+      c.position.z+=dt*(nitro?42:29);
+      if(c.position.z>12){c.position.z=-125-Math.random()*45;c.position.x=[-4.2,0,4.2][Math.floor(Math.random()*3)];}
+      if(Math.abs(c.position.z-player.position.z)<2.1 && Math.abs(c.position.x-player.position.x)<1.35) endGame();
+    });
+  }
+  camera.position.x=THREE.MathUtils.lerp(camera.position.x,player.position.x*.18,.04);
+  camera.lookAt(player.position.x*.12,0.8,-8);
+  renderer.render(scene,camera);
+}
+requestAnimationFrame(animate);
+
+addEventListener('resize',()=>{
+  camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
+  renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.setSize(innerWidth,innerHeight);
+});
+</script>
+</body>
+</html>
