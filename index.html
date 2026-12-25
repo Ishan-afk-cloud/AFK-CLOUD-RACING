@@ -169,7 +169,27 @@ function hold(id, onDown, onUp){
 }
 hold('left',()=>steer=-1,()=>{if(steer===-1)steer=0;});
 hold('right',()=>steer=1,()=>{if(steer===1)steer=0;});
-hold('nitro',()=>nitro=true,()=>nitro=false);
+const nitroBtn=document.getElementById('nitro');
+ 
+  mount.classList.remove('nitro-active');
+addEventListener('keydown',e=>{
+  if(e.key==='ArrowLeft'||e.key==='a')steer=-1;
+  if(e.key==='ArrowRight'||e.key==='d')steer=1;
+  if(e.code==='Space' && !nitro){
+    nitro=true;
+    nitroBtn.classList.add('boosting');
+    mount.classList.add('nitro-active');
+  }
+});
+
+addEventListener('keyup',e=>{
+  if(['ArrowLeft','a','ArrowRight','d'].includes(e.key))steer=0;
+  if(e.code==='Space'){
+    nitro=false;
+    nitroBtn.classList.remove('boosting');
+    mount.classList.remove('nitro-active');
+  }
+}););
 addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='a')steer=-1;if(e.key==='ArrowRight'||e.key==='d')steer=1;if(e.code==='Space')nitro=true;});
 addEventListener('keyup',e=>{if(['ArrowLeft','a','ArrowRight','d'].includes(e.key))steer=0;if(e.code==='Space')nitro=false;});
 
